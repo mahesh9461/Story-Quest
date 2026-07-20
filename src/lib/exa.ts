@@ -540,8 +540,9 @@ const QUIZ_OUTPUT_SCHEMA = {
 };
 
 const QUIZ_SYSTEM_PROMPT =
-  "You are an expert quiz writer. Using real web sources about the topic, " +
-  "write clear multiple-choice questions that test genuine understanding, not " +
+  "You are an expert quiz writer. Prefer the learner's grounding context when " +
+  "provided (retrieved passages from their search). Otherwise use real web sources. " +
+  "Write clear multiple-choice questions that test genuine understanding, not " +
   "trivia. Each question must have exactly 4 options, exactly one correct " +
   "answer (correctIndex 0-3), plausible distractors, and a concise explanation.";
 
@@ -573,7 +574,9 @@ export async function generateQuizWithExa(args: {
     `Multiple choice quiz questions about ${args.topic}`,
     `at ${difficulty} level`,
     `${count} questions testing understanding`,
-    args.context ? `Grounding: ${args.context.slice(0, 400)}` : "",
+    args.context
+      ? `Grounding from learner materials: ${args.context.slice(0, 1200)}`
+      : "",
   ]
     .filter(Boolean)
     .join(". ");

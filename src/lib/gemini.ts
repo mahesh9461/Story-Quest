@@ -153,8 +153,8 @@ const QUIZ_SCHEMA = {
 };
 
 /**
- * Generates a multiple-choice quiz for a topic, grounded in the summary the
- * learner just read so questions stay on-topic.
+ * Generates a multiple-choice quiz for a topic, grounded in retrieved
+ * passages (RAG) and/or the summary the learner just read.
  */
 export async function generateQuiz(args: {
   topic: string;
@@ -164,6 +164,7 @@ export async function generateQuiz(args: {
 }): Promise<Quiz> {
   const difficulty = args.difficulty ?? "intermediate";
   const count = Math.min(Math.max(args.numQuestions ?? 5, 3), 10);
+  const hasRag = !!args.context && args.context.includes("Retrieved passages");
 
   const data = await generateJson<GeminiQuizShape>({
     systemInstruction:
@@ -171,11 +172,17 @@ export async function generateQuiz(args: {
       "unambiguous multiple-choice questions that test genuine understanding, " +
       "not trivia. Each question must have exactly 4 options with exactly one " +
       "correct answer, plausible distractors, and a concise explanation of why " +
-      "the correct answer is right.",
+      "the correct answer is right." +
+      (hasRag
+        ? " When retrieved passages are provided, ground every question in those " +
+          "passages — do not invent facts that contradict them."
+        : ""),
     prompt:
       `Create a ${count}-question multiple-choice quiz about "${args.topic}" ` +
       `at a ${difficulty} level.` +
-      (args.context ? `\n\nUse this material as grounding:\n${args.context}` : "") +
+      (args.context
+        ? `\n\nRAG context (retrieve → generate). Use this material as grounding:\n${args.context}`
+        : "") +
       "\n\nEach question needs exactly 4 options, a correctIndex (0-3), and a short explanation.",
     responseSchema: QUIZ_SCHEMA,
   });

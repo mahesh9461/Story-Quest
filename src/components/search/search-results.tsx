@@ -11,6 +11,7 @@ import { ListenButton } from "@/components/voice/listen-button";
 import { QuizButton } from "@/components/quiz/quiz-button";
 import { StudyInDepth } from "@/components/search/study-in-depth";
 import { CareerRoadmapPanel } from "@/components/search/career-roadmap";
+import { buildQuizRagContext } from "@/lib/rag";
 
 function buildNarration(result: SearchResult): string {
   const takeaways = result.keyTakeaways.length
@@ -90,7 +91,7 @@ export function SearchResults({
             <ListenButton text={buildNarration(result)} label="Listen" />
             <QuizButton
               topic={result.query}
-              context={buildNarration(result)}
+              context={buildQuizRagContext(result)}
               difficulty={result.difficulty}
             />
             {quizSlot}

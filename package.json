@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:voice": "node --import tsx --test src/lib/voice/transcript.test.ts",
+    "test:rag": "node --import tsx --test src/lib/rag.test.ts",
     "db:seed": "node --env-file-if-exists=.env.local --import tsx scripts/seed-topics.ts"
   },
   "dependencies": {

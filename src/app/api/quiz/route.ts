@@ -7,6 +7,7 @@ import {
   RateLimitedError,
 } from "@/lib/exa";
 import { generateQuiz, isGeminiConfigured } from "@/lib/gemini";
+import { isRagContext } from "@/lib/rag";
 
 export const runtime = "nodejs";
 /** Allow Exa retries (up to 4 × 10s) plus Gemini fallback in one request. */
@@ -38,7 +39,8 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     topic = String(body?.topic ?? "").trim();
-    context = String(body?.context ?? "").slice(0, 4000);
+    // RAG context can be longer (retrieved passages from the search step).
+    context = String(body?.context ?? "").slice(0, 6000);
     if (DIFFICULTIES.includes(body?.difficulty)) difficulty = body.difficulty;
     if (Number.isFinite(body?.numQuestions)) {
       numQuestions = Number(body.numQuestions);
@@ -52,10 +54,22 @@ export async function POST(request: Request) {
   }
 
   let quiz: Quiz | null = null;
+  let usedRag = false;
   let usedFallback = false;
 
-  // 1) Primary: Exa — retry up to 4 times, 10s apart, before falling back.
-  if (isExaConfigured()) {
+  // 1) RAG path: when the client sent retrieved search passages, generate from
+  //    those first (no second web crawl). This is retrieve → augment → generate.
+  if (isRagContext(context) && isGeminiConfigured()) {
+    try {
+      quiz = await generateQuiz({ topic, context, difficulty, numQuestions });
+      usedRag = true;
+    } catch (error) {
+      console.error("[quiz] RAG generation error:", error);
+    }
+  }
+
+  // 2) Exa live retrieval if RAG wasn't available / failed.
+  if (!quiz && isExaConfigured()) {
     for (let attempt = 1; attempt <= EXA_ATTEMPTS; attempt++) {
       try {
         quiz = await generateQuizWithExa({
@@ -85,7 +99,7 @@ export async function POST(request: Request) {
     }
   }
 
-  // 2) Fallback: Gemini after Exa is exhausted or unavailable.
+  // 3) Gemini fallback (with whatever context we have).
   if (!quiz && isGeminiConfigured()) {
     usedFallback = true;
     try {
@@ -104,7 +118,11 @@ export async function POST(request: Request) {
     );
   }
 
+  const headers: Record<string, string> = {};
+  if (usedRag) headers["x-quiz-rag"] = "1";
+  if (usedFallback) headers["x-quiz-fallback"] = "1";
+
   return NextResponse.json(quiz, {
-    headers: usedFallback ? { "x-quiz-fallback": "1" } : undefined,
+    headers: Object.keys(headers).length ? headers : undefined,
   });
 }

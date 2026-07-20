@@ -161,6 +161,18 @@ src/
 
 ---
 
+## RAG (quiz grounding)
+
+Quizzes use **retrieval-augmented generation**:
+
+1. **Retrieve** — rank the sources from your last search (`src/lib/rag.ts`)
+2. **Augment** — build a passages block (TL;DR + top source chunks)
+3. **Generate** — write MCQs from those passages (`POST /api/quiz`, header `x-quiz-rag: 1`)
+
+This keeps questions aligned with what you just read, and avoids a second web crawl when Gemini is available.
+
+---
+
 ## Roadmap status
 
 - [x] Landing + theme

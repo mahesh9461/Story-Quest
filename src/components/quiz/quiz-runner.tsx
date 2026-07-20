@@ -57,6 +57,7 @@ export function QuizRunner({
   const [answers, setAnswers] = React.useState<number[]>([]);
   const [selected, setSelected] = React.useState<number | null>(null);
   const [xp, setXp] = React.useState<number | null>(null);
+  const [ragGrounded, setRagGrounded] = React.useState(false);
   const spokenQRef = React.useRef<string | null>(null);
 
   const load = React.useCallback(async () => {
@@ -67,6 +68,7 @@ export function QuizRunner({
     setAnswers([]);
     setSelected(null);
     setXp(null);
+    setRagGrounded(false);
 
     // Server retries Exa up to 4× (10s apart) then falls back to Gemini.
     // Client only retries brief network blips — not the full Exa loop again.
@@ -88,6 +90,7 @@ export function QuizRunner({
           break;
         }
 
+        setRagGrounded(res.headers.get("x-quiz-rag") === "1");
         const data: Quiz = await res.json();
         setQuiz(data);
         setPhase("playing");
@@ -249,8 +252,9 @@ export function QuizRunner({
         <Loader2 className="size-8 animate-spin text-primary" />
         <p className="font-medium">Building your quiz…</p>
         <p className="text-sm text-muted-foreground">
-          Generating questions about {topic}. This can take up to a minute if we
-          need to retry.
+          {context?.includes("Retrieved passages")
+            ? "Grounding questions in your search sources (RAG)…"
+            : `Generating questions about ${topic}. This can take up to a minute if we need to retry.`}
         </p>
       </div>
     );
@@ -371,7 +375,14 @@ export function QuizRunner({
           <span>
             Question {current + 1} of {quiz.questions.length}
           </span>
-          <span className="capitalize">{quiz.difficulty}</span>
+          <span className="flex items-center gap-2 capitalize">
+            {ragGrounded && (
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium normal-case tracking-wide text-primary">
+                RAG grounded
+              </span>
+            )}
+            {quiz.difficulty}
+          </span>
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <motion.div
